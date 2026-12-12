@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client';
-import { StarsDisplay } from '../components/Stars';
-import { CATEGORY_LABEL, formatSize, formatDate } from '../constants';
+import ResourceCard from '../components/ResourceCard';
+import { formatDate } from '../constants';
 
 export default function Saved() {
   const [items, setItems] = useState([]);
@@ -65,43 +65,16 @@ export default function Saved() {
       )}
 
       <ul className="item-list">
-        {items.map(r => {
-          const academicLine = [
-            r.subject,
-            r.semester && `Semester ${r.semester}`,
-            r.unit && `Unit ${r.unit}`,
-            r.academic_year,
-          ].filter(Boolean).join(' · ');
-          const fileLine = [
-            r.category && CATEGORY_LABEL[r.category],
-            r.type,
-            formatSize(r.size_bytes),
-          ].filter(Boolean).join(' · ');
-
-          return (
-            <li className="item-row" key={r.id}>
-              <div className="item-title-row">
-                <Link to={`/resources/${r.id}`} className="item-title-link">{r.title}</Link>
-              </div>
-              {academicLine && <p className="item-meta">{academicLine}</p>}
-              <p className="item-meta">{fileLine}</p>
-              <p className="item-stats">{r.like_count} likes · {r.download_count} downloads</p>
-              <p className="item-stats item-rating">
-                {r.rating_count > 0 ? (
-                  <>
-                    <StarsDisplay value={r.rating_avg} />
-                    <span>
-                      {r.rating_avg.toFixed(1)} · {r.rating_count} {r.rating_count === 1 ? 'rating' : 'ratings'}
-                    </span>
-                  </>
-                ) : (
-                  <span>No ratings yet</span>
-                )}
-              </p>
-              <p className="saved-meta">Saved {formatDate(r.saved_at)}</p>
-
-              <div className="item-actions">
-                <Link to={`/resources/${r.id}`} className="btn btn-primary">View details</Link>
+        {items.map((r) => (
+          <ResourceCard
+            key={r.id}
+            resource={r}
+            metaNote={`Saved ${formatDate(r.saved_at)}`}
+            actions={
+              <>
+                <Link to={`/resources/${r.id}`} className="btn btn-primary">
+                  View details
+                </Link>
                 <button
                   className="btn"
                   onClick={() => handleRemove(r.id)}
@@ -109,10 +82,10 @@ export default function Saved() {
                 >
                   {removingId === r.id ? 'Removing...' : 'Remove'}
                 </button>
-              </div>
-            </li>
-          );
-        })}
+              </>
+            }
+          />
+        ))}
       </ul>
 
       {total > limit && (

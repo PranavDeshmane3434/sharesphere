@@ -11,8 +11,8 @@ const {
   listQuerySchema,
 } = require('../validators/resource.validator');
 
-// The saved list only needs paging, so reuse those two fields from the listing schema
-const savedQuerySchema = listQuerySchema.pick({ page: true, limit: true });
+// Paging-only lists reuse these two fields from the listing schema
+const pagingQuerySchema = listQuerySchema.pick({ page: true, limit: true });
 
 async function getUploadUrl(req, res, next) {
   try {
@@ -63,8 +63,22 @@ async function unsave(req, res, next) {
 
 async function listSaved(req, res, next) {
   try {
-    const query = savedQuerySchema.parse(req.query);
+    const query = pagingQuerySchema.parse(req.query);
     res.json(await savedService.listSaved(req.user.id, query));
+  } catch (err) { next(err); }
+}
+
+async function listDownloads(req, res, next) {
+  try {
+    const query = pagingQuerySchema.parse(req.query);
+    res.json(await resourceService.listMyDownloads(req.user.id, query));
+  } catch (err) { next(err); }
+}
+
+async function listUploads(req, res, next) {
+  try {
+    const query = pagingQuerySchema.parse(req.query);
+    res.json(await resourceService.listMyUploads(req.user.id, query));
   } catch (err) { next(err); }
 }
 
@@ -111,6 +125,8 @@ module.exports = {
   save,
   unsave,
   listSaved,
+  listDownloads,
+  listUploads,
   report,
   rate,
   listResources,

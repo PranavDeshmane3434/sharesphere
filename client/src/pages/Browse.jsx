@@ -2,14 +2,17 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { StarsDisplay } from "../components/Stars";
+import ResourceCard from "../components/ResourceCard";
 import {
   CATEGORIES,
-  CATEGORY_LABEL,
   FILE_TYPES,
   SEMESTERS,
   UNITS,
 } from "../constants";
+import {
+  downloadResourceFile,
+  getDownloadErrorMessage,
+} from "../utils/downloadResource";
 
 const SORT_OPTIONS = [
   { key: "newest", label: "Newest" },
@@ -29,13 +32,6 @@ const EMPTY_FILTERS = {
   unit: "",
   academicYear: "",
 };
-
-function formatSize(bytes) {
-  const n = Number(bytes);
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export default function Browse() {
   const [resources, setResources] = useState([]);
@@ -123,40 +119,11 @@ export default function Browse() {
     setDownloadingId(resourceId);
 
     try {
-      const { data } = await api.post(`/resources/${resourceId}/download`);
-
-      const fileResponse = await fetch(data.downloadUrl);
-
-      if (!fileResponse.ok) {
-        throw new Error("Failed to fetch file from storage");
-      }
-
-      const blob = await fileResponse.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = blobUrl;
-      link.download = title || "download";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      URL.revokeObjectURL(blobUrl);
-
+      await downloadResourceFile(resourceId, title);
       await refreshUser();
       await fetchResources();
     } catch (err) {
-      if (err.response?.status === 402) {
-        setDownloadError("Not enough credits to download this resource.");
-      } else if (err.response?.status === 404) {
-        setDownloadError("This resource is no longer available.");
-      } else {
-        setDownloadError(
-          err.response?.data?.error?.message ||
-            err.message ||
-            "Download failed",
-        );
-      }
+      setDownloadError(getDownloadErrorMessage(err));
     } finally {
       setDownloadingId(null);
     }
@@ -362,90 +329,36 @@ export default function Browse() {
 
       <ul className="item-list">
         {resources.map((r) => {
-          const academicLine = [
-            r.subject,
-            r.semester && `Semester ${r.semester}`,
-            r.unit && `Unit ${r.unit}`,
-            r.academic_year,
-          ]
-            .filter(Boolean)
-            .join(" · ");
-
-          const fileLine = [
-            r.category && CATEGORY_LABEL[r.category],
-            r.type,
-            formatSize(r.size_bytes),
-          ]
-            .filter(Boolean)
-            .join(" · ");
-
-          const ratingCount = Number(r.rating_count) || 0;
-          const ratingAverage = Number(r.rating_avg) || 0;
+          const isFree = r.is_mine || r.downloaded_by_me;
 
           return (
-            <li className="item-row" key={r.id}>
-              <div className="item-title-row">
-                <Link to={`/resources/${r.id}`} className="item-title-link">
-                  {r.title}
+            <ResourceCard
+              key={r.id}
+              resource={r}
+              showDescription
+              titleRight={
+                <Link
+                  to={`/resources/${r.id}`}
+                  className="view-link"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                >
+                  View details
                 </Link>
-                <div className="title-actions">
-                  <Link
-                    to={`/resources/${r.id}`}
-                    className="view-link"
-                    tabIndex={-1}
-                    aria-hidden="true"
+              }
+              metaNote={r.is_mine ? "Uploaded by you" : null}
+              actions={
+                r.is_mine ? (
+                  <button
+                    className="btn btn-primary"
+                    style={{ marginLeft: "auto" }}
+                    onClick={() => handleDownload(r.id, r.title)}
+                    disabled={downloadingId === r.id}
                   >
-                    View details
-                  </Link>
-                  
-                </div>
-              </div>
-
-              {academicLine && <p className="item-meta">{academicLine}</p>}
-
-              <p className="item-meta">{fileLine}</p>
-
-              <p className="item-stats">
-                {r.like_count} likes · {r.download_count} downloads
-              </p>
-
-              {/* Ratings */}
-              <p className="item-stats item-rating">
-                {ratingCount > 0 ? (
-                  <>
-                    <StarsDisplay value={ratingAverage} />
-                    <span>
-                      {ratingAverage.toFixed(1)} · {ratingCount}{" "}
-                      {ratingCount === 1 ? "rating" : "ratings"}
-                    </span>
-                  </>
+                    {downloadingId === r.id ? "Downloading..." : "Download — free"}
+                  </button>
                 ) : (
-                  <span>No ratings yet</span>
-                )}
-              </p>
-
-              {r.description && <p className="item-desc">{r.description}</p>}
-
-              {r.is_mine ? (
-                <>
-                  <p className="item-meta">Uploaded by you</p>
-
-                  <div className="item-actions">
-                    <button
-                      className="btn btn-primary"
-                      style={{ marginLeft: "auto" }}
-                      onClick={() => handleDownload(r.id, r.title)}
-                      disabled={downloadingId === r.id}
-                    >
-                      {downloadingId === r.id
-                        ? "Downloading..."
-                        : "Download — free"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="item-actions">
+                  <>
                     <button className="btn" onClick={() => handleToggleLike(r)}>
                       {r.liked_by_me ? "♥" : "♡"} {r.like_count}
                     </button>
@@ -478,42 +391,44 @@ export default function Browse() {
                     >
                       {downloadingId === r.id
                         ? "Downloading..."
-                        : "Download — 2 credits"}
+                        : isFree
+                          ? "Download — free"
+                          : "Download — 2 credits"}
                     </button>
-                  </div>
+                  </>
+                )
+              }
+            >
+              {!r.is_mine && reportingId === r.id && (
+                <div className="report-inline">
+                  <input
+                    className="field"
+                    type="text"
+                    placeholder="Reason (min 5 characters)"
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                  />
 
-                  {reportingId === r.id && (
-                    <div className="report-inline">
-                      <input
-                        className="field"
-                        type="text"
-                        placeholder="Reason (min 5 characters)"
-                        value={reportReason}
-                        onChange={(e) => setReportReason(e.target.value)}
-                      />
+                  <button
+                    className="btn"
+                    onClick={() => handleSubmitReport(r.id)}
+                    disabled={reportReason.trim().length < 5}
+                  >
+                    Submit
+                  </button>
 
-                      <button
-                        className="btn"
-                        onClick={() => handleSubmitReport(r.id)}
-                        disabled={reportReason.trim().length < 5}
-                      >
-                        Submit
-                      </button>
-
-                      <button
-                        className="btn"
-                        onClick={() => {
-                          setReportingId(null);
-                          setReportReason("");
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </>
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setReportingId(null);
+                      setReportReason("");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
               )}
-            </li>
+            </ResourceCard>
           );
         })}
       </ul>

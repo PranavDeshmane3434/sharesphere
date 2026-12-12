@@ -6,9 +6,11 @@ const resourceController = require('../controllers/resource.controller');
 const router = express.Router();
 
 router.get('/', auth, resourceController.listResources);
-// '/filters' and '/saved' must stay above '/:id', or they would be read as ids
+// '/filters', '/saved', '/downloads', and '/uploads' must stay above '/:id', or they would be read as ids
 router.get('/filters', auth, resourceController.getFilterOptions);
 router.get('/saved', auth, resourceController.listSaved);
+router.get('/downloads', auth, resourceController.listDownloads);
+router.get('/uploads', auth, resourceController.listUploads);
 router.get('/:id', auth, resourceController.getResource);
 router.post('/upload-url', auth, actionLimiter, resourceController.getUploadUrl);
 router.post('/confirm', auth, resourceController.confirmUpload);

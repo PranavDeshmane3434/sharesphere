@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORY_LABEL, formatSize, formatDate } from '../constants';
 import { StarsDisplay, StarsInput } from '../components/Stars';
+import { downloadResourceFile, getDownloadErrorMessage } from '../utils/downloadResource';
 
 function BackButton() {
   return (
@@ -58,32 +59,11 @@ export default function ResourceDetails() {
     setActionError('');
     setDownloading(true);
     try {
-      const { data } = await api.post(`/resources/${id}/download`);
-
-      const fileResponse = await fetch(data.downloadUrl);
-      if (!fileResponse.ok) throw new Error('Failed to fetch file from storage');
-
-      const blob = await fileResponse.blob();
-      const blobUrl = URL.createObjectURL(blob);
-
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = data.title || 'download';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(blobUrl);
-
+      await downloadResourceFile(id, resource?.title);
       await refreshUser();
       await fetchResource();
     } catch (err) {
-      if (err.response?.status === 402) {
-        setActionError('Not enough credits to download this resource.');
-      } else if (err.response?.status === 404) {
-        setActionError('This resource is no longer available.');
-      } else {
-        setActionError(err.response?.data?.error?.message || err.message || 'Download failed');
-      }
+      setActionError(getDownloadErrorMessage(err));
     } finally {
       setDownloading(false);
     }
@@ -276,7 +256,7 @@ export default function ResourceDetails() {
             >
               {downloading
                 ? 'Downloading...'
-                : resource.is_mine
+                : resource.is_mine || resource.downloaded_by_me
                   ? 'Download — free'
                   : 'Download — 2 credits'}
             </button>

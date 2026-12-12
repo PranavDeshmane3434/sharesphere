@@ -95,6 +95,10 @@ async function listResources(
          SELECT 1 FROM saved_resources sr
          WHERE sr.resource_id = r.id AND sr.user_id = $${userIdIdx}
        ) AS saved_by_me,
+       EXISTS (
+         SELECT 1 FROM transactions dt
+         WHERE dt.resource_id = r.id AND dt.user_id = $${userIdIdx} AND dt.type = 'SPEND'
+       ) AS downloaded_by_me,
        MAX(rs.avg_value) AS rating_avg,
        COALESCE(MAX(rs.cnt), 0)::int AS rating_count
      FROM resources r
@@ -125,6 +129,7 @@ async function listResources(
       size_bytes: r.size_bytes.toString(),
       liked_by_me: !!r.liked_by_me,
       saved_by_me: !!r.saved_by_me,
+      downloaded_by_me: !!r.downloaded_by_me,
       is_mine: !!r.is_mine,
     })),
     total: countRows[0].total,
@@ -181,6 +186,7 @@ async function getResourceDetails(resourceId, userId) {
     download_count: downloadCount,
     liked_by_me: !!myLike,
     saved_by_me: !!mySave,
+    downloaded_by_me: downloaded,
     rating_average: rating.rating_average,
     rating_count: rating.rating_count,
     my_rating: rating.my_rating,
@@ -220,9 +226,12 @@ async function downloadResource(userId, resourceId) {
   }
 
   const isOwner = resource.uploaderId === userId;
+  const alreadyDownloaded =
+    !isOwner && (await ratingService.hasDownloaded(userId, resourceId));
+  const free = isOwner || alreadyDownloaded;
 
-  // Uploaders download their own file free: no deduction, no ledger row.
-  if (!isOwner) {
+  // Uploaders and prior downloaders download free: no deduction, no ledger row.
+  if (!free) {
     await creditService.deductDownloadCredits(
       userId,
       resourceId,
@@ -232,7 +241,77 @@ async function downloadResource(userId, resourceId) {
 
   const downloadUrl = await storage.getPresignedGetUrl(resource.objectKey);
 
-  return { downloadUrl, title: resource.title, free: isOwner };
+  return { downloadUrl, title: resource.title, free };
+}
+
+async function listMyDownloads(userId, { page = 1, limit = 10 } = {}) {
+  const offset = (page - 1) * limit;
+
+  const rows = await prisma.$queryRaw`
+    SELECT
+      r.id, r.title, r.type, r.size_bytes, r.status, r.created_at,
+      r.category, r.subject, r.semester, r.unit, r.academic_year,
+      MAX(t.created_at) AS downloaded_at,
+      (SELECT COUNT(*)::int FROM likes l WHERE l.resource_id = r.id) AS like_count,
+      (SELECT COUNT(*)::int FROM transactions dt
+         WHERE dt.resource_id = r.id AND dt.type = 'SPEND') AS download_count,
+      (SELECT ROUND(AVG(value)::numeric, 1)::float8 FROM ratings rt
+         WHERE rt.resource_id = r.id) AS rating_avg,
+      (SELECT COUNT(*)::int FROM ratings rt WHERE rt.resource_id = r.id) AS rating_count
+    FROM transactions t
+    JOIN resources r ON r.id = t.resource_id
+    WHERE t.user_id = ${userId} AND t.type = 'SPEND' AND r.status = 'ACTIVE'
+    GROUP BY r.id
+    ORDER BY MAX(t.created_at) DESC, r.id
+    LIMIT ${limit}::int OFFSET ${offset}::int
+  `;
+
+  const countRows = await prisma.$queryRaw`
+    SELECT COUNT(DISTINCT t.resource_id)::int AS total
+    FROM transactions t
+    JOIN resources r ON r.id = t.resource_id
+    WHERE t.user_id = ${userId} AND t.type = 'SPEND' AND r.status = 'ACTIVE'
+  `;
+
+  return {
+    results: rows.map((r) => ({ ...r, size_bytes: r.size_bytes.toString() })),
+    total: countRows[0].total,
+    page: Number(page),
+    limit: Number(limit),
+  };
+}
+
+async function listMyUploads(userId, { page = 1, limit = 10 } = {}) {
+  const offset = (page - 1) * limit;
+
+  const rows = await prisma.$queryRaw`
+    SELECT
+      r.id, r.title, r.type, r.size_bytes, r.status, r.created_at,
+      r.category, r.subject, r.semester, r.unit, r.academic_year,
+      (SELECT COUNT(*)::int FROM likes l WHERE l.resource_id = r.id) AS like_count,
+      (SELECT COUNT(*)::int FROM transactions dt
+         WHERE dt.resource_id = r.id AND dt.type = 'SPEND') AS download_count,
+      (SELECT ROUND(AVG(value)::numeric, 1)::float8 FROM ratings rt
+         WHERE rt.resource_id = r.id) AS rating_avg,
+      (SELECT COUNT(*)::int FROM ratings rt WHERE rt.resource_id = r.id) AS rating_count
+    FROM resources r
+    WHERE r.uploader_id = ${userId}
+    ORDER BY r.created_at DESC, r.id
+    LIMIT ${limit}::int OFFSET ${offset}::int
+  `;
+
+  const countRows = await prisma.$queryRaw`
+    SELECT COUNT(*)::int AS total
+    FROM resources r
+    WHERE r.uploader_id = ${userId}
+  `;
+
+  return {
+    results: rows.map((r) => ({ ...r, size_bytes: r.size_bytes.toString() })),
+    total: countRows[0].total,
+    page: Number(page),
+    limit: Number(limit),
+  };
 }
 
 async function createUploadUrl(
@@ -381,6 +460,8 @@ module.exports = {
   listResources,
   getResourceDetails,
   getFilterOptions,
+  listMyDownloads,
+  listMyUploads,
   listModeratedResources,
   setResourceStatus,
 };

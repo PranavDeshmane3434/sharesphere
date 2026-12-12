@@ -12,6 +12,8 @@ import { Link } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import ResourceDetails from "./pages/ResourceDetails";
 import Saved from "./pages/Saved";
+import Downloads from "./pages/Downloads";
+import Uploads from "./pages/Uploads";
 
 function Home() {
   const { user } = useAuth();
@@ -82,6 +84,22 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <Saved />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/downloads"
+              element={
+                <ProtectedRoute>
+                  <Downloads />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/uploads"
+              element={
+                <ProtectedRoute>
+                  <Uploads />
                 </ProtectedRoute>
               }
             />

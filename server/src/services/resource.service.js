@@ -226,22 +226,25 @@ async function downloadResource(userId, resourceId) {
   }
 
   const isOwner = resource.uploaderId === userId;
-  const alreadyDownloaded =
-    !isOwner && (await ratingService.hasDownloaded(userId, resourceId));
-  const free = isOwner || alreadyDownloaded;
 
-  // Uploaders and prior downloaders download free: no deduction, no ledger row.
-  if (!free) {
-    await creditService.deductDownloadCredits(
-      userId,
-      resourceId,
-      DOWNLOAD_COST,
-    );
-  }
-
+  // Generate the URL before charging so a signing failure cannot consume credits.
   const downloadUrl = await storage.getPresignedGetUrl(resource.objectKey);
 
-  return { downloadUrl, title: resource.title, free };
+  // The check and charge happen under one user-row lock. Repeated/concurrent
+  // requests for the same resource therefore cannot create duplicate SPEND rows.
+  const charge = isOwner
+    ? { charged: false, alreadyDownloaded: false }
+    : await creditService.chargeDownloadIfNeeded(
+        userId,
+        resourceId,
+        DOWNLOAD_COST,
+      );
+
+  return {
+    downloadUrl,
+    title: resource.title,
+    free: isOwner || charge.alreadyDownloaded,
+  };
 }
 
 async function listMyDownloads(userId, { page = 1, limit = 10 } = {}) {

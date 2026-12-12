@@ -1,10 +1,18 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const wide = pathname.startsWith("/resources/");
+  const libraryActive = ["/saved", "/downloads", "/uploads"].some((path) =>
+    pathname.startsWith(path)
+  );
+
+  const closeMenu = (event) => {
+    const menu = event.currentTarget.closest("details");
+    if (menu) menu.open = false;
+  };
 
   return (
     <>
@@ -13,35 +21,65 @@ export default function Layout() {
           <Link to="/" className="site-logo">
             ShareSphere
           </Link>
-          <nav className="site-nav">
-            {user ? (
-              <>
-                <div className="nav-links">
-                  <Link to="/browse">Browse</Link>
-                  <Link to="/saved">Saved</Link>
-                  <Link to="/downloads">Downloads</Link>
-                  <Link to="/uploads">Uploads</Link>
-                  <Link to="/upload">Upload</Link>
-                  <Link to="/transactions">Transactions</Link>
-                  {user.role === "ADMIN" && <Link to="/admin">Admin</Link>}
-                </div>
-                {user.role !== "ADMIN" && (
-                  <span className="credit-badge">{user.credits} credits</span>
-                )}
-                <span className="nav-divider"></span>
-                <button className="logout-btn" onClick={logout}>
-                  Log out
-                </button>
-              </>
-            ) : (
+
+          {user ? (
+            <nav className="site-nav" aria-label="Main navigation">
               <div className="nav-links">
-                <Link to="/login">Log in</Link>
-                <Link to="/register">Register</Link>
+                <NavLink to="/browse">Browse</NavLink>
+
+                <details className="nav-dropdown">
+                  <summary className={libraryActive ? "active" : ""}>
+                    My Library
+                    <span className="nav-chevron" aria-hidden="true">⌄</span>
+                  </summary>
+                  <div className="nav-dropdown-menu">
+                    <NavLink to="/saved" onClick={closeMenu}>Saved</NavLink>
+                    <NavLink to="/downloads" onClick={closeMenu}>Downloads</NavLink>
+                    <NavLink to="/uploads" onClick={closeMenu}>My uploads</NavLink>
+                  </div>
+                </details>
+
+                <NavLink to="/transactions">Transactions</NavLink>
+                {user.role === "ADMIN" && (
+                  <NavLink to="/admin">Admin</NavLink>
+                )}
               </div>
-            )}
-          </nav>
+
+              <div className="nav-actions">
+                <NavLink to="/upload" className="nav-upload">
+                  + Upload
+                </NavLink>
+
+                {user.role !== "ADMIN" && (
+                  <span className="credit-badge" aria-label={`${user.credits} credits available`}>
+                    {user.credits} credits
+                  </span>
+                )}
+
+                <details className="nav-dropdown account-dropdown">
+                  <summary>
+                    Account
+                    <span className="nav-chevron" aria-hidden="true">⌄</span>
+                  </summary>
+                  <div className="nav-dropdown-menu nav-dropdown-menu-right">
+                    <button className="logout-btn" onClick={logout}>
+                      Log out
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </nav>
+          ) : (
+            <nav className="site-nav" aria-label="Account navigation">
+              <div className="nav-links">
+                <NavLink to="/login">Log in</NavLink>
+                <NavLink to="/register" className="nav-register">Register</NavLink>
+              </div>
+            </nav>
+          )}
         </div>
       </header>
+
       <main className={`page${wide ? " page-wide" : ""}`}>
         <Outlet />
       </main>

@@ -1,4 +1,16 @@
-export const FILE_TYPES = ['PDF', 'PPT', 'PPTX', 'DOC', 'DOCX', 'TXT'];
+export const FILE_TYPES = [
+  'PDF', 'PPT', 'PPTX', 'DOC', 'DOCX', 'TXT',
+  'C', 'CPP', 'H', 'HPP', 'PY', 'JAVA', 'JS', 'JSX',
+  'TS', 'TSX', 'GO', 'RS', 'SQL', 'HTML', 'CSS', 'JSON', 'MD', 'SH',
+];
+
+export const FILE_ACCEPT = [
+  '.pdf', '.ppt', '.pptx', '.doc', '.docx', '.txt',
+  '.c', '.cpp', '.cc', '.cxx', '.h', '.hh', '.hpp', '.hxx',
+  '.py', '.java', '.js', '.mjs', '.cjs', '.jsx',
+  '.ts', '.tsx', '.go', '.rs', '.sql', '.html', '.htm',
+  '.css', '.json', '.md', '.markdown', '.sh',
+].join(',');
 
 export const CATEGORIES = [
   { value: 'NOTES', label: 'Notes' },
@@ -8,6 +20,7 @@ export const CATEGORIES = [
   { value: 'PPT', label: 'Presentation' },
   { value: 'SOLVED_PAPER', label: 'Solved paper' },
   { value: 'REFERENCE_MATERIAL', label: 'Reference material' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
 export const CATEGORY_LABEL = Object.fromEntries(
@@ -34,7 +47,6 @@ export function detectFileType(filename) {
   return FILE_TYPES.includes(type) ? type : null;
 }
 
-// Academic year starts around July: Oct 2026 -> "2026-27", Mar 2026 -> "2025-26"
 export function academicYearOptions(now = new Date()) {
   const start = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
   const options = [];
@@ -43,12 +55,11 @@ export function academicYearOptions(now = new Date()) {
   }
   return options;
 }
+
 export function formatSize(bytes) {
   const n = Number(bytes);
-
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 

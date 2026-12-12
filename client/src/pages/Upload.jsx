@@ -6,6 +6,7 @@ import {
   SEMESTERS,
   UNITS,
   FILE_TYPES,
+  FILE_ACCEPT,
   detectFileType,
   academicYearOptions,
 } from '../constants';
@@ -126,7 +127,7 @@ export default function Upload() {
             className={`file-drop${file ? ' has-file' : ''}`}
             onClick={() => fileInputRef.current?.click()}
           >
-            <input ref={fileInputRef} type="file" onChange={handleFileChange} />
+            <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} onChange={handleFileChange} />
             {file ? file.name : 'Click to choose a file'}
           </div>
           {detectedType && <p className="detected-type">Detected file type: {detectedType}</p>}

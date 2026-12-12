@@ -26,6 +26,7 @@ enum ResourceCategory {
   PPT
   SOLVED_PAPER
   REFERENCE_MATERIAL
+  OTHER
 }
 
 enum ReportStatus {

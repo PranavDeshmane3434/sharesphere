@@ -17,12 +17,21 @@ export const CATEGORY_LABEL = Object.fromEntries(
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const UNITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-// "notes.PDF" -> "PDF", unsupported or no extension -> null
+// "notes.PDF" -> "PDF"; aliases such as .cc and .cxx map to CPP.
+const EXTENSION_TYPE = {
+  cc: 'CPP', cxx: 'CPP',
+  hh: 'H', hxx: 'HPP',
+  mjs: 'JS', cjs: 'JS',
+  htm: 'HTML',
+  markdown: 'MD',
+};
+
 export function detectFileType(filename) {
   const dot = filename.lastIndexOf('.');
   if (dot === -1) return null;
-  const ext = filename.slice(dot + 1).toUpperCase();
-  return FILE_TYPES.includes(ext) ? ext : null;
+  const ext = filename.slice(dot + 1).toLowerCase();
+  const type = EXTENSION_TYPE[ext] || ext.toUpperCase();
+  return FILE_TYPES.includes(type) ? type : null;
 }
 
 // Academic year starts around July: Oct 2026 -> "2026-27", Mar 2026 -> "2025-26"

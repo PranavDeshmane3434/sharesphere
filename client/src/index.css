@@ -832,9 +832,7 @@ form.auth-form {
   }
 }
 
-// Admin 
-
-
+/* Admin */
 .status-pill {
   display: inline-block;
   font-size: 0.75rem;
@@ -896,8 +894,7 @@ form.auth-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-// home 
-
+/* home */
 .hero {
   padding: 3rem 0 2.5rem;
   text-align: left;
@@ -1004,8 +1001,7 @@ form.auth-form {
   }
 }
 
-// browse 
-
+/* browse */
 .browse-header {
   display: flex;
   justify-content: space-between;
@@ -1051,7 +1047,7 @@ form.auth-form {
   min-width: 160px;
 }
 
-// sort button 
+/* sort button */
 .sort-control {
   flex-shrink: 0;
 }
@@ -1113,8 +1109,7 @@ form.auth-form {
   margin-bottom: 0;
 }
 
-// Your Resource Badge
-
+/* Your Resource Badge */
 .own-badge-icon {
   display: inline-flex;
   align-items: center;
@@ -1596,8 +1591,7 @@ form.auth-form {
 .item-rating { display: flex; align-items: center; gap: 0.4rem; }
 
 
-// Saved  button
-
+/* Saved  button */
 a.btn { text-decoration: none; }
 .saved-meta { color: var(--muted); font-size: 0.8rem; margin: 0 0 0.6rem; }
 

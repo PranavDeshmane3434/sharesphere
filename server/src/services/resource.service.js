@@ -340,7 +340,7 @@ const EXTENSION_MAP = {
   TXT: [".txt"],
   C: [".c"],
   CPP: [".cpp", ".cc", ".cxx"],
-  H: [".h"],
+  H: [".h", ".hh"],
   HPP: [".hpp", ".hh", ".hxx"],
   PY: [".py"],
   JAVA: [".java"],
